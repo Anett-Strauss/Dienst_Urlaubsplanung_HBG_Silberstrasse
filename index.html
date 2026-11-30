@@ -262,10 +262,10 @@ legend{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5
  .print-calendar-combined .day,.print-calendar-combined .day *{box-sizing:border-box!important}
 }
 </style>
-  <script src="./msal-browser.min.js"></script>
-  <link rel="manifest" href="./manifest.webmanifest">
-  <meta name="theme-color" content="#1a1a1a">
-  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@5.19.0/lib/msal-browser.min.js" crossorigin="anonymous"></script>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#1a1a1a">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
 </head>
 <body>
 <header class="topbar">
@@ -475,7 +475,7 @@ legend{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5
         <label class="full">Redirect-URI<input id="cloudRedirect" type="url"></label>
         <label class="full">Dateiname im Graph App Folder<input id="cloudFileName" type="text" value="urlaubsplaner-state.json"></label>
       </div>
-      <div class="preview-box">Erforderliche delegierte Berechtigung: <b>Files.ReadWrite.AppFolder</b>. Die Redirect-URI muss in der Entra-App als SPA-Redirect registriert sein.</div>
+      <div class="preview-box">Erforderliche delegierte Berechtigung: <b>Files.ReadWrite.AppFolder</b>. Für MSAL Browser 5.19.0 muss die Redirect-Bridge exakt als SPA-Redirect registriert sein: https://anett-strauss.github.io/Dienst_Urlaubsplanung_HBG_Silberstrasse/redirect.html</div>
     </div>
     <div class="df"><button type="button" id="btnCloudLogout" class="danger">Abmelden</button><button type="button" class="ghost" data-close>Abbrechen</button><button type="submit" class="primary">Speichern & anmelden</button></div>
   </form>
@@ -1241,7 +1241,7 @@ const stable=o=>JSON.stringify(o,Object.keys(o||{}).sort());
 function deviceId(){let id=localStorage.getItem(DEVICE_STORE);if(!id){id=(crypto.randomUUID?.()||('dev-'+Date.now()+'-'+Math.random().toString(16).slice(2)));localStorage.setItem(DEVICE_STORE,id);}return id;}
 function syncConfig(){
   let c={};try{c=JSON.parse(localStorage.getItem(SYNC_CFG_STORE)||'{}');}catch{}
-  return Object.assign({clientId:'0cc72668-ae9a-4563-914a-a52c30426fb7',tenant:'consumers',redirectUri:'https://anett-strauss.github.io/Dienst_Urlaubsplanung_HBG_Silberstrasse/',fileName:'urlaubsplaner-state.json',repositoryUrl:'https://github.com/Anett-Strauss/Dienst_Urlaubsplanung_HBG_Silberstrasse.git'},c);
+  const defaults={clientId:'0cc72668-ae9a-4563-914a-a52c30426fb7',tenant:'consumers',redirectUri:'https://anett-strauss.github.io/Dienst_Urlaubsplanung_HBG_Silberstrasse/redirect.html',fileName:'urlaubsplaner-state.json'}; const cfg=Object.assign(defaults,c); if(!cfg.redirectUri||cfg.redirectUri==='https://anett-strauss.github.io/Dienst_Urlaubsplanung_HBG_Silberstrasse/'||cfg.redirectUri===location.origin+location.pathname) cfg.redirectUri='https://anett-strauss.github.io/Dienst_Urlaubsplanung_HBG_Silberstrasse/redirect.html'; return cfg;
 }
 function statePayload(){return {config:S.config,personal:S.personal,plan:S.plan,team:S.team||teamData(),demo:!!S.demo};}
 function isObject(v){return v&&typeof v==='object'&&!Array.isArray(v);}
@@ -1266,20 +1266,20 @@ class GraphAppFolderAdapter{
   async init(){
     this.cfg=syncConfig(); if(!this.isConfigured()){this.setStatus('Client-ID noch nicht eingerichtet');return false;}
     if(!window.msal?.PublicClientApplication)throw new Error('MSAL-Bibliothek konnte nicht geladen werden.');
-    this.pca=new msal.PublicClientApplication({auth:{clientId:this.cfg.clientId,authority:`https://login.microsoftonline.com/${this.cfg.tenant||'common'}`,redirectUri:this.cfg.redirectUri},cache:{cacheLocation:'localStorage',storeAuthStateInCookie:false}});
+    this.pca=new msal.PublicClientApplication({auth:{clientId:this.cfg.clientId,authority:`https://login.microsoftonline.com/${this.cfg.tenant||'consumers'}`,redirectUri:this.cfg.redirectUri,postLogoutRedirectUri:this.cfg.redirectUri,navigateToLoginRequestUrl:false},cache:{cacheLocation:'localStorage',storeAuthStateInCookie:false},system:{windowHashTimeout:60000,iframeHashTimeout:10000}});
     await this.pca.initialize(); const rr=await this.pca.handleRedirectPromise();
     this.account=rr?.account||this.pca.getActiveAccount()||this.pca.getAllAccounts()[0]||null;if(this.account)this.pca.setActiveAccount(this.account);
     this.setStatus(this.account?`angemeldet als ${this.account.username}`:'bereit zur Anmeldung',this.account?'ok':''); return !!this.account;
   }
   async login(){
     if(!this.pca)await this.init();
-    const r=await this.pca.loginPopup({scopes:['Files.ReadWrite.AppFolder'],prompt:'select_account'});this.account=r.account;this.pca.setActiveAccount(this.account);this.setStatus(`angemeldet als ${this.account.username}`,'ok');await this.pull();
+    const r=await this.pca.loginPopup({scopes:['Files.ReadWrite.AppFolder'],prompt:'select_account',redirectUri:this.cfg.redirectUri});this.account=r.account;this.pca.setActiveAccount(this.account);this.setStatus(`angemeldet als ${this.account.username}`,'ok');await this.pull();
   }
   async logout(){if(this.pca&&this.account)await this.pca.logoutPopup({account:this.account,postLogoutRedirectUri:this.cfg.redirectUri});this.account=null;this.item=null;this.lastETag=null;this.setStatus('abgemeldet');}
   async token(){
     if(!this.account)throw new Error('Nicht bei Microsoft angemeldet.');
     try{return (await this.pca.acquireTokenSilent({account:this.account,scopes:['Files.ReadWrite.AppFolder']})).accessToken;}
-    catch(e){if(e instanceof msal.InteractionRequiredAuthError)return (await this.pca.acquireTokenPopup({account:this.account,scopes:['Files.ReadWrite.AppFolder']})).accessToken;throw e;}
+    catch(e){if(e instanceof msal.InteractionRequiredAuthError)return (await this.pca.acquireTokenPopup({account:this.account,scopes:['Files.ReadWrite.AppFolder'],redirectUri:this.cfg.redirectUri})).accessToken;throw e;}
   }
   async graph(path,opt={}){const token=await this.token();const r=await fetch('https://graph.microsoft.com/v1.0'+path,{...opt,headers:{Authorization:'Bearer '+token,...(opt.headers||{})}});return r;}
   async metadata(){
@@ -1457,6 +1457,6 @@ function buildPrintPages(){
 window.addEventListener('beforeprint',()=>{buildPrintPages();document.body.classList.add('print-composed');});
 window.addEventListener('afterprint',()=>{document.body.classList.remove('print-composed');const h=$('#printPages');if(h)h.innerHTML='';});
 </script>
-<script>if ('serviceWorker' in navigator) { window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(console.error)); }</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(console.error));}</script>
 </body>
 </html>

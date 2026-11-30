@@ -1,10 +1,12 @@
 {
-  "version": "V6",
+  "version": "V6.1",
   "repository": "https://github.com/Anett-Strauss/Dienst_Urlaubsplanung_HBG_Silberstrasse.git",
-  "githubPages": "https://anett-strauss.github.io/Dienst_Urlaubsplanung_HBG_Silberstrasse/",
+  "githubPagesRoot": "https://anett-strauss.github.io/Dienst_Urlaubsplanung_HBG_Silberstrasse/",
   "entraClientId": "0cc72668-ae9a-4563-914a-a52c30426fb7",
   "tenant": "consumers",
-  "redirectUri": "https://anett-strauss.github.io/Dienst_Urlaubsplanung_HBG_Silberstrasse/",
+  "redirectUri": "https://anett-strauss.github.io/Dienst_Urlaubsplanung_HBG_Silberstrasse/redirect.html",
+  "postLogoutRedirectUri": "https://anett-strauss.github.io/Dienst_Urlaubsplanung_HBG_Silberstrasse/redirect.html",
+  "authFlow": "MSAL Browser 5 popup relay via redirect bridge",
   "graphScopes": [
     "Files.ReadWrite.AppFolder"
   ],
