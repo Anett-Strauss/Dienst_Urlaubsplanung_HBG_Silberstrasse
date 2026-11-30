@@ -1,27 +1,13 @@
 {
-  "version": "V6.2",
-  "repository": "https://github.com/Anett-Strauss/Dienst_Urlaubsplanung_HBG_Silberstrasse.git",
-  "githubPagesRoot": "https://anett-strauss.github.io/Dienst_Urlaubsplanung_HBG_Silberstrasse/",
+  "version": "V6.2.1",
   "entraClientId": "0cc72668-ae9a-4563-914a-a52c30426fb7",
   "tenant": "consumers",
   "redirectUri": "https://anett-strauss.github.io/Dienst_Urlaubsplanung_HBG_Silberstrasse/redirect.html",
   "postLogoutRedirectUri": "https://anett-strauss.github.io/Dienst_Urlaubsplanung_HBG_Silberstrasse/",
-  "authFlow": "MSAL Browser 5 popup relay via local same-origin redirect bridge",
+  "msalVersion": "5.19.0",
+  "msalAssets": "local root files",
   "graphScopes": [
     "Files.ReadWrite.AppFolder"
   ],
-  "cloudFile": "urlaubsplaner-state.json",
-  "msalVersion": "5.19.0",
-  "msalAssets": "local same-origin",
-  "cacheLocation": "sessionStorage",
-  "serviceWorkerCache": "hbg-urlaubsplaner-v6-2-20261130",
-  "securityHardening": [
-    "local MSAL assets",
-    "local redirect bridge",
-    "root post logout URI",
-    "own-prefix cache cleanup",
-    "navigation-only fallback",
-    "CSP meta policy",
-    "sessionStorage token cache"
-  ]
+  "cloudFile": "urlaubsplaner-state.json"
 }

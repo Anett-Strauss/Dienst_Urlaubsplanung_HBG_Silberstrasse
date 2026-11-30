@@ -1,7 +1,6 @@
 {
   "name": "Dienst-, Urlaubs- und Freizeitplanung HBG Silberstraße",
   "short_name": "Urlaubsplaner",
-  "description": "Gehärtete PWA V6.2 mit lokalem MSAL 5.19.0, lokaler Redirect Bridge und OneDrive App Folder Sync",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

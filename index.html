@@ -262,7 +262,7 @@ legend{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5
  .print-calendar-combined .day,.print-calendar-combined .day *{box-sizing:border-box!important}
 }
 </style>
-  <script src="./vendor/msal-browser-5.19.0.min.js" crossorigin="anonymous"></script>
+  <script src="./msal-browser-5.19.0.min.js" crossorigin="anonymous"></script>
 <style>
 #btnMsLogin.auth-ok{border-color:#2e7d32;color:#17603a;background:#edf8f0}
 #btnMsLogout:disabled{opacity:.45;cursor:not-allowed}
@@ -270,7 +270,6 @@ legend{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#1a1a1a">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://login.microsoftonline.com https://graph.microsoft.com; frame-src https://login.microsoftonline.com; img-src 'self' data:; font-src 'self' data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://login.microsoftonline.com;">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 </head>
 <body>
@@ -483,7 +482,7 @@ legend{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5
         <label class="full">Redirect-URI<input id="cloudRedirect" type="url"></label>
         <label class="full">Dateiname im Graph App Folder<input id="cloudFileName" type="text" value="urlaubsplaner-state.json"></label>
       </div>
-      <div class="preview-box">Erforderliche delegierte Berechtigung: <b>Files.ReadWrite.AppFolder</b>. Für MSAL Browser 5.19.0 muss die Redirect-Bridge exakt als SPA-Redirect registriert sein: https://anett-strauss.github.io/Dienst_Urlaubsplanung_HBG_Silberstrasse/redirect.html</div>
+      <div class="preview-box">Erforderliche delegierte Berechtigung: <b>Files.ReadWrite.AppFolder</b>. Die Redirect-URI muss in der Entra-App als SPA-Redirect registriert sein.</div>
     </div>
     <div class="df"><button type="button" id="btnCloudLogout" class="danger">Abmelden</button><button type="button" class="ghost" data-close>Abbrechen</button><button type="submit" class="primary">Speichern & anmelden</button></div>
   </form>
@@ -1289,7 +1288,7 @@ class GraphAppFolderAdapter{
     if(!this.pca)await this.init();
     const r=await this.pca.loginPopup({scopes:['Files.ReadWrite.AppFolder'],prompt:'select_account',redirectUri:this.cfg.redirectUri});this.account=r.account;this.pca.setActiveAccount(this.account);this.setStatus(`angemeldet als ${this.account.username}`,'ok');await this.pull();
   }
-  async logout(){if(this.pca&&this.account)await this.pca.logoutPopup({account:this.account,postLogoutRedirectUri:location.origin+location.pathname});this.account=null;this.item=null;this.lastETag=null;this.setStatus('abgemeldet');}
+  async logout(){if(this.pca&&this.account)await this.pca.logoutPopup({account:this.account,postLogoutRedirectUri:this.cfg.redirectUri});this.account=null;this.item=null;this.lastETag=null;this.setStatus('abgemeldet');}
   async token(){
     if(!this.account)throw new Error('Nicht bei Microsoft angemeldet.');
     try{return (await this.pca.acquireTokenSilent({account:this.account,scopes:['Files.ReadWrite.AppFolder']})).accessToken;}
