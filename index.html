@@ -262,9 +262,15 @@ legend{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5
  .print-calendar-combined .day,.print-calendar-combined .day *{box-sizing:border-box!important}
 }
 </style>
-  <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@5.19.0/lib/msal-browser.min.js" crossorigin="anonymous"></script>
+  <script src="./vendor/msal-browser-5.19.0.min.js" crossorigin="anonymous"></script>
+<style>
+#btnMsLogin.auth-ok{border-color:#2e7d32;color:#17603a;background:#edf8f0}
+#btnMsLogout:disabled{opacity:.45;cursor:not-allowed}
+@media print{#btnMsLogin,#btnMsLogout{display:none!important}}
+</style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#1a1a1a">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://login.microsoftonline.com https://graph.microsoft.com; frame-src https://login.microsoftonline.com; img-src 'self' data:; font-src 'self' data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://login.microsoftonline.com;">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 </head>
 <body>
@@ -280,6 +286,8 @@ legend{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5
     <button id="btnRange" class="primary">+ Zeitraum planen</button>
     <button id="btnImport">Datei einlesen</button>
     <button id="btnBackup">Gesamtsicherung speichern</button>
+    <button id="btnMsLogin" class="ghost" title="Mit Microsoft-Konto anmelden">Am Microsoft-Konto anmelden</button>
+    <button id="btnMsLogout" class="ghost" title="Microsoft-Konto abmelden" disabled>Abmelden</button>
     <button id="btnCloud" class="ghost" title="Mit Microsoft Graph App Folder synchronisieren">Microsoft-Sync</button>
     <span id="cloudStatus" class="cloud-head" title="Synchronisationsstatus"><span class="offline">🟡 Offline · 0 offen</span></span>
     <button id="btnCloudSettings" class="ghost" title="MSAL- und Graph-Einstellungen">Sync-Einstellungen</button>
@@ -1227,8 +1235,14 @@ function readConfigObj(){ return {typ:'konfiguration',version:'1.0',name:$('#cNa
 function syncMeta(){let m={pending:0,lastSuccess:null};try{m=Object.assign(m,JSON.parse(localStorage.getItem(SYNC_META_STORE)||'{}'));}catch{}return m;}
 function writeSyncMeta(patch){const m=Object.assign(syncMeta(),patch);localStorage.setItem(SYNC_META_STORE,JSON.stringify(m));return m;}
 function markPending(){const m=syncMeta();writeSyncMeta({pending:(m.pending||0)+1});renderCloudHeadline();}
+function renderAuthButtons(){
+  const signed=!!cloudSync?.isSignedIn?.();
+  const login=document.querySelector('#btnMsLogin'), logout=document.querySelector('#btnMsLogout');
+  if(login){login.disabled=signed;login.classList.toggle('auth-ok',signed);login.textContent=signed?'Am Microsoft-Konto angemeldet':'Am Microsoft-Konto anmelden';}
+  if(logout)logout.disabled=!signed;
+}
 function renderCloudHeadline(mode,text){
-  const el=document.querySelector('#cloudStatus');if(!el)return;const m=syncMeta(), pending=m.pending||0, last=m.lastSuccess?new Date(m.lastSuccess).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}):'noch nie';
+  renderAuthButtons(); const el=document.querySelector('#cloudStatus');if(!el)return;const m=syncMeta(), pending=m.pending||0, last=m.lastSuccess?new Date(m.lastSuccess).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}):'noch nie';
   if(mode==='busy')el.innerHTML=`<span class="busy">🔄 ${esc(text||'Synchronisierung')} · ${pending} offen</span>`;
   else if(mode==='err')el.innerHTML=`<span class="err">🔴 ${esc(text||'Fehler')} · ${pending} offen · zuletzt ${last}</span>`;
   else if(navigator.onLine&&cloudSync?.isSignedIn())el.innerHTML=`<span class="ok">🟢 OneDrive synchronisiert · ${pending} offen · zuletzt ${last}</span>`;
@@ -1266,7 +1280,7 @@ class GraphAppFolderAdapter{
   async init(){
     this.cfg=syncConfig(); if(!this.isConfigured()){this.setStatus('Client-ID noch nicht eingerichtet');return false;}
     if(!window.msal?.PublicClientApplication)throw new Error('MSAL-Bibliothek konnte nicht geladen werden.');
-    this.pca=new msal.PublicClientApplication({auth:{clientId:this.cfg.clientId,authority:`https://login.microsoftonline.com/${this.cfg.tenant||'consumers'}`,redirectUri:this.cfg.redirectUri,postLogoutRedirectUri:this.cfg.redirectUri,navigateToLoginRequestUrl:false},cache:{cacheLocation:'localStorage',storeAuthStateInCookie:false},system:{windowHashTimeout:60000,iframeHashTimeout:10000}});
+    this.pca=new msal.PublicClientApplication({auth:{clientId:this.cfg.clientId,authority:`https://login.microsoftonline.com/${this.cfg.tenant||'consumers'}`,redirectUri:this.cfg.redirectUri,postLogoutRedirectUri:location.origin+location.pathname,navigateToLoginRequestUrl:false},cache:{cacheLocation:'sessionStorage',storeAuthStateInCookie:false},system:{windowHashTimeout:60000,iframeHashTimeout:10000}});
     await this.pca.initialize(); const rr=await this.pca.handleRedirectPromise();
     this.account=rr?.account||this.pca.getActiveAccount()||this.pca.getAllAccounts()[0]||null;if(this.account)this.pca.setActiveAccount(this.account);
     this.setStatus(this.account?`angemeldet als ${this.account.username}`:'bereit zur Anmeldung',this.account?'ok':''); return !!this.account;
@@ -1275,7 +1289,7 @@ class GraphAppFolderAdapter{
     if(!this.pca)await this.init();
     const r=await this.pca.loginPopup({scopes:['Files.ReadWrite.AppFolder'],prompt:'select_account',redirectUri:this.cfg.redirectUri});this.account=r.account;this.pca.setActiveAccount(this.account);this.setStatus(`angemeldet als ${this.account.username}`,'ok');await this.pull();
   }
-  async logout(){if(this.pca&&this.account)await this.pca.logoutPopup({account:this.account,postLogoutRedirectUri:this.cfg.redirectUri});this.account=null;this.item=null;this.lastETag=null;this.setStatus('abgemeldet');}
+  async logout(){if(this.pca&&this.account)await this.pca.logoutPopup({account:this.account,postLogoutRedirectUri:location.origin+location.pathname});this.account=null;this.item=null;this.lastETag=null;this.setStatus('abgemeldet');}
   async token(){
     if(!this.account)throw new Error('Nicht bei Microsoft angemeldet.');
     try{return (await this.pca.acquireTokenSilent({account:this.account,scopes:['Files.ReadWrite.AppFolder']})).accessToken;}
@@ -1382,10 +1396,12 @@ function bind(){
   $('#btnImport').addEventListener('click',()=>$('#fileInput').click());
   $('#fileInput').addEventListener('change',e=>{ const f=[...e.target.files]; e.target.value=''; if(f.length) handleFiles(f); });
   $('#btnPrint').addEventListener('click',()=>window.print());
+  $('#btnMsLogin').addEventListener('click',async()=>{try{if(!cloudSync?.isConfigured()){openCloudSettings();return;}if(!cloudSync.isSignedIn())await cloudSync.login();renderAuthButtons();renderCloudHeadline();}catch(e){cloudSync?.setStatus(e.message,'err');renderAuthButtons();toast(e.message,true);}});
+  $('#btnMsLogout').addEventListener('click',async()=>{try{if(cloudSync?.isSignedIn())await cloudSync.logout();renderAuthButtons();renderCloudHeadline();toast('Microsoft-Konto abgemeldet');}catch(e){cloudSync?.setStatus(e.message,'err');renderAuthButtons();toast(e.message,true);}});
   $('#btnCloud').addEventListener('click',async()=>{try{if(!cloudSync?.isConfigured())return openCloudSettings();if(!cloudSync.isSignedIn())await cloudSync.login();else await cloudSync.pull();}catch(e){cloudSync?.setStatus(e.message,'err');toast(e.message,true);}});
   $('#btnCloudSettings').addEventListener('click',openCloudSettings);
   $('#fCloudSettings').addEventListener('submit',async e=>{e.preventDefault();const cfg={clientId:$('#cloudClientId').value.trim(),tenant:$('#cloudTenant').value.trim()||'common',redirectUri:$('#cloudRedirect').value.trim(),fileName:$('#cloudFileName').value.trim()||'urlaubsplaner-state.json'};localStorage.setItem(SYNC_CFG_STORE,JSON.stringify(cfg));$('#dlgCloudSettings').close();cloudSync=new GraphAppFolderAdapter();try{await cloudSync.init();await cloudSync.login();}catch(err){cloudSync.setStatus(err.message,'err');toast(err.message,true);}});
-  $('#btnCloudLogout').addEventListener('click',async()=>{try{await cloudSync?.logout();$('#dlgCloudSettings').close();}catch(e){toast(e.message,true);}});
+  $('#btnCloudLogout').addEventListener('click',async()=>{try{await cloudSync?.logout();$('#dlgCloudSettings').close();renderAuthButtons();renderCloudHeadline();}catch(e){toast(e.message,true);}});
   $('#fYearChange').addEventListener('submit',e=>{e.preventDefault();const y=pendingYearTarget;if(!y)return;S.personal.kontingente[y]={urlaub:num($('#ycT').value),urlaubVorjahr:num($('#ycTV').value),abs:num($('#ycAbs').value),ftz:0,freizeitausgleichStunden:null};P().jahr=y;pendingYearTarget=null;save();$('#dlgYearChange').close();renderAll();toast('Kontingente '+y+' angelegt');});
   $('#yPrev').addEventListener('click',()=>switchYear(year()-1));
   $('#yNext').addEventListener('click',()=>switchYear(year()+1));
@@ -1437,7 +1453,7 @@ function bind(){
   });
 }
 
-loadState(); bind(); renderAll(); renderCloudHeadline(); initCloudSync();
+loadState(); bind(); renderAll(); renderAuthButtons(); renderCloudHeadline(); initCloudSync();
 
 function stripPrintIds(root){root.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));return root;}
 function printClone(selector){const el=document.querySelector(selector);return el?stripPrintIds(el.cloneNode(true)):document.createElement('div');}
