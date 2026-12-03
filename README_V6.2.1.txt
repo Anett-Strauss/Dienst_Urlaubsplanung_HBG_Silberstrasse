@@ -1,1 +1,0 @@
-V6.2.1 Hotfix: lokale MSAL-Dateien liegen im Repository-Root, damit ein Upload über die GitHub-Weboberfläche keinen vendor-Unterordner auslassen kann. Nach Upload alten Service Worker/Website-Daten löschen und GitHub Pages Deployment abwarten.
